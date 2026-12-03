@@ -1,0 +1,27 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Mail domain settings",
+    "$id": "http://nethserver.org/json-schema/task/output/postal/configure-mail-domains",
+    "description": "The settings after the change",
+    "type": "object",
+    "properties": {
+        "parsedmarc_module": {
+            "type": "string"
+        },
+        "dmarc_tenant": {
+            "type": "string"
+        },
+        "dns_publish": {
+            "type": "boolean"
+        },
+        "dmarc_policy": {
+            "type": "string"
+        },
+        "dmarc_rua": {
+            "type": "string"
+        },
+        "tls_rpt_rua": {
+            "type": "string"
+        }
+    }
+}

@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+"""The domains of Postal and their DNS records (pypkg/maildns.py).
+
+Reads the domains of the Postal database with their organization, their
+verification token and DKIM key (the public key is derived here; the
+private key never leaves this process), then:
+
+- stores them in state/mail-domains.json for the list-domains action;
+- raises dmarc-domains-changed when the list changed, for ns8-parsedmarc
+  (tenant domains, when parsedmarc_module is set) and ns8-checkdmarc;
+- writes the records through ns8-dnshelper when dns_publish is on: the
+  verification record, SPF, DKIM, the return path CNAME, DMARC. The MX
+  records are listed only: Postal often sends for domains whose mail is
+  received elsewhere.
+
+The records are those the Postal UI shows (dns.* settings of postal.yml).
+The tenant of a domain is dmarc_tenant, or, when it is empty, the name of
+the Postal organization of the domain.
+
+Run by mail-domains.timer (every 15 minutes), by configure-module,
+configure-mail-domains and the publish-dns-records action.
+
+Options: --force (raise the event and publish even when nothing changed),
+--dry-run (only report what dnshelper would change), --print (write the
+new state as JSON on stdout).
+"""
+
+import base64
+import fcntl
+import json
+import os
+import subprocess
+import sys
+
+import agent
+import agent.tasks
+import maildns
+import postal_ns8 as postal
+
+QUERY = (
+    "SELECT d.name, IFNULL(d.dkim_identifier_string, ''), "
+    "REPLACE(TO_BASE64(IFNULL(d.dkim_private_key, '')), '\\n', ''), "
+    "IFNULL(d.verification_token, ''), IFNULL(d.verification_method, ''), "
+    "IF(d.verified_at IS NULL, 0, 1), IFNULL(IFNULL(o.name, o2.name), '') "
+    "FROM domains d "
+    "LEFT JOIN organizations o ON d.owner_type = 'Organization' AND o.id = d.owner_id "
+    "LEFT JOIN servers s ON d.owner_type = 'Server' AND s.id = d.owner_id "
+    "LEFT JOIN organizations o2 ON o2.id = s.organization_id "
+    "ORDER BY d.name"
+)
+
+
+def log(message):
+    print(message, file=sys.stderr)
+
+
+def public_key(private_pem):
+    """Base64 SubjectPublicKeyInfo of a PEM private key, as Postal publishes
+    it; '' if there is none or it cannot be read"""
+    if not private_pem.strip():
+        return ""
+    try:
+        from cryptography.hazmat.primitives import serialization
+        key = serialization.load_pem_private_key(private_pem.encode(), password=None)
+        der = key.public_key().public_bytes(serialization.Encoding.DER,
+                                            serialization.PublicFormat.SubjectPublicKeyInfo)
+        return base64.b64encode(der).decode()
+    except Exception:
+        pass
+    proc = subprocess.run(["openssl", "rsa", "-pubout", "-outform", "DER"], input=private_pem.encode(),
+                          capture_output=True)
+    return base64.b64encode(proc.stdout).decode() if proc.returncode == 0 and proc.stdout else ""
+
+
+def postal_domains():
+    """[(name, dkim id string, private key PEM, token, method, verified,
+    organization)], None if MariaDB does not answer"""
+    db = postal.read_env(postal.DATABASE_ENV)
+    proc = subprocess.run(
+        ["postal-mariadb", "mariadb", "-h", "127.0.0.1", "-u", "root", "-N", "-B",
+         db.get("MARIADB_DATABASE", "postal"), "-e", QUERY],
+        capture_output=True, text=True)
+    if proc.returncode != 0:
+        return None
+    rows = []
+    for line in proc.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 7 or not postal.HOSTNAME_RE.match(parts[0].strip().lower()):
+            continue
+        try:
+            pem = base64.b64decode(parts[2]).decode() if parts[2] else ""
+        except ValueError:
+            pem = ""
+        rows.append((parts[0].strip().lower(), parts[1], pem, parts[3], parts[4], parts[5] == "1", parts[6]))
+    return rows
+
+
+def collect(settings):
+    psettings = postal.load_settings()
+    dns = postal.dns_names(psettings)
+    dkim_identifier = psettings.get("dns_dkim_identifier") or "postal"
+    rp_prefix = psettings.get("dns_custom_return_path_prefix") or "psrp"
+    verify_prefix = psettings.get("dns_domain_verify_prefix") or "postal-verification"
+    rows = postal_domains()
+    if rows is None:
+        return None
+    dmarc_rua, tls_rua = maildns.report_addresses(settings, agent.tasks.run)
+    result = []
+    for name, id_string, pem, token, method, verified, organization in rows:
+        records = []
+        if token and method.upper() == "DNS":
+            records.append(maildns.record("verification", "TXT", name, f"{verify_prefix} {token}",
+                                          "Postal checks this record to verify the domain", required=not verified))
+        records.append(maildns.record("spf", "TXT", name, f"v=spf1 a mx include:{dns['spf_include']} ~all",
+                                      "SPF: Postal may send for the domain"))
+        key = public_key(pem)
+        if key:
+            selector = f"{dkim_identifier}-{id_string}" if id_string else dkim_identifier
+            records.append(maildns.record("dkim", "TXT", f"{selector}._domainkey.{name}",
+                                          f"v=DKIM1; t=s; h=sha256; p={key}",
+                                          "DKIM public key: receivers verify the signature of the messages",
+                                          policy="replace"))
+        records.append(maildns.record("return_path", "CNAME", f"{rp_prefix}.{name}", dns["return_path_domain"],
+                                      "Return path: bounces come back to Postal", required=False))
+        records.append(maildns.record("dmarc", "TXT", f"_dmarc.{name}",
+                                      maildns.dmarc_value(settings["dmarc_policy"], dmarc_rua),
+                                      "DMARC policy and the address of the aggregate reports"))
+        if tls_rua:
+            records.append(maildns.record("tls_rpt", "TXT", f"_smtp._tls.{name}", f"v=TLSRPTv1; rua={tls_rua}",
+                                          "SMTP TLS reports (RFC 8460)", required=False))
+        for mx in dns["mx_records"]:
+            records.append(maildns.record("mx", "MX", name, f"10 {mx}",
+                                          "Only to receive the mail of the domain in Postal", required=False,
+                                          policy="manual"))
+        tenant = settings["dmarc_tenant"] or organization
+        result.append({"domain": name, "tenant": tenant, "records": records})
+    return result
+
+
+def main():
+    os.chdir(os.environ["AGENT_STATE_DIR"])
+    lock = open(".mail-domains.lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    if not os.path.exists(postal.SETTINGS_FILE):
+        return 0  # not configured yet
+    settings = maildns.settings_from_env()
+    domains = collect(settings)
+    if domains is None:
+        log("sync-mail-domains: the Postal database does not answer, retried later")
+        return 0 if "--print" not in sys.argv else 1
+    rdb = agent.redis_connect(privileged=True)
+    state = maildns.sync(domains, settings, rdb, os.environ["AGENT_ID"], os.environ["MODULE_ID"],
+                         agent.tasks.run, force="--force" in sys.argv, dry_run="--dry-run" in sys.argv)
+    for domain, info in sorted((state.get("dns") or {}).get("domains", {}).items()):
+        if info["status"] in ("error", "not_permitted") and "--dry-run" not in sys.argv:
+            log(agent.SD_WARNING + f"sync-mail-domains: DNS records of {domain}: {info['status']} {info['detail']}")
+    if "--print" in sys.argv:
+        json.dump(state, sys.stdout)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

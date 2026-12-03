@@ -1,0 +1,62 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Configure the mail domains",
+    "$id": "http://nethserver.org/json-schema/task/input/postal/configure-mail-domains",
+    "description": "Settings of the mail domains: ns8-parsedmarc instance and tenant, DNS records through ns8-dnshelper. A field left out keeps its value.",
+    "examples": [
+        {
+            "parsedmarc_module": "parsedmarc1",
+            "dmarc_tenant": "Acme",
+            "dns_publish": true,
+            "dmarc_policy": "none",
+            "dmarc_rua": "",
+            "tls_rpt_rua": ""
+        },
+        {
+            "dns_publish": false
+        }
+    ],
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "parsedmarc_module": {
+            "type": "string",
+            "title": "DMARC reports module",
+            "description": "ns8-parsedmarc instance, like 'parsedmarc1', that adds the mail domains to the tenant dmarc_tenant and whose report addresses go into the DMARC and TLS-RPT records this module creates. Empty: none.",
+            "pattern": "^([a-z][a-z0-9-]*[0-9]+)?$"
+        },
+        "dmarc_tenant": {
+            "type": "string",
+            "title": "parsedmarc tenant",
+            "description": "Tenant of ns8-parsedmarc that receives the mail domains. It must exist there. Empty: the domains are not added.",
+            "maxLength": 64
+        },
+        "dns_publish": {
+            "type": "boolean",
+            "title": "Publish the DNS records",
+            "description": "Write the DNS records of the mail domains through ns8-dnshelper, in the zones it manages and lets this module change (Access page of dnshelper). DKIM keys are replaced; SPF, DMARC, MX and the other records are only added when missing. Default: false."
+        },
+        "dmarc_policy": {
+            "type": "string",
+            "enum": [
+                "none",
+                "quarantine",
+                "reject"
+            ],
+            "title": "DMARC policy",
+            "description": "p= of the DMARC records this module creates. An existing DMARC record is never changed. Default: none."
+        },
+        "dmarc_rua": {
+            "type": "string",
+            "title": "DMARC report addresses",
+            "description": "Comma separated addresses of the aggregate reports, in the DMARC records this module creates. Empty: those of parsedmarc_module.",
+            "maxLength": 512
+        },
+        "tls_rpt_rua": {
+            "type": "string",
+            "title": "TLS report addresses",
+            "description": "Comma separated addresses (or https:// URL) of the SMTP TLS reports, in the TLS-RPT records this module creates. Empty: those of parsedmarc_module; none: no TLS-RPT record.",
+            "maxLength": 512
+        }
+    }
+}

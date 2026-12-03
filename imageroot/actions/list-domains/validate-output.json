@@ -1,0 +1,201 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Mail domains",
+    "$id": "http://nethserver.org/json-schema/task/output/postal/list-domains",
+    "description": "The mail domains, the DNS records each one needs and what ns8-dnshelper did with them. No secrets.",
+    "examples": [
+        {
+            "domains": [
+                {
+                    "domain": "example.org",
+                    "tenant": "Acme",
+                    "records": [
+                        {
+                            "check": "mx",
+                            "required": true,
+                            "type": "MX",
+                            "name": "example.org",
+                            "value": "10 mail.example.org",
+                            "purpose": "Mail for the domain is delivered to the server",
+                            "policy": "create"
+                        }
+                    ],
+                    "dns": {
+                        "zone": "example.org",
+                        "status": "in_sync",
+                        "detail": "",
+                        "records": [
+                            {
+                                "name": "example.org",
+                                "type": "MX",
+                                "check": "mx",
+                                "status": "in_sync"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "updated": 1764750000,
+            "dns_publish": true,
+            "dns_published": 1764750000,
+            "parsedmarc_module": "parsedmarc1",
+            "settings": {
+                "parsedmarc_module": "parsedmarc1",
+                "dmarc_tenant": "Acme",
+                "dns_publish": true,
+                "dmarc_policy": "none",
+                "dmarc_rua": "",
+                "tls_rpt_rua": ""
+            }
+        }
+    ],
+    "type": "object",
+    "required": [
+        "domains"
+    ],
+    "properties": {
+        "domains": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "domain",
+                    "records"
+                ],
+                "properties": {
+                    "domain": {
+                        "type": "string"
+                    },
+                    "tenant": {
+                        "type": "string"
+                    },
+                    "records": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "check": {
+                                    "type": "string"
+                                },
+                                "required": {
+                                    "type": "boolean"
+                                },
+                                "type": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "value": {
+                                    "type": "string"
+                                },
+                                "purpose": {
+                                    "type": "string"
+                                },
+                                "policy": {
+                                    "type": "string",
+                                    "enum": ["create", "replace", "manual"]
+                                }
+                            }
+                        }
+                    },
+                    "dns": {
+                        "$ref": "#/definitions/dns"
+                    }
+                }
+            }
+        },
+        "updated": {
+            "type": "integer",
+            "description": "Unix time of the last read of the domains, 0: never"
+        },
+        "dns_publish": {
+            "type": "boolean"
+        },
+        "dns_published": {
+            "type": "integer",
+            "description": "Unix time of the last publication through dnshelper, 0: never"
+        },
+        "parsedmarc_module": {
+            "type": "string"
+        },
+        "settings": {
+            "type": "object",
+            "description": "The settings of configure-mail-domains",
+            "properties": {
+                "parsedmarc_module": {
+                    "type": "string"
+                },
+                "dmarc_tenant": {
+                    "type": "string"
+                },
+                "dns_publish": {
+                    "type": "boolean"
+                },
+                "dmarc_policy": {
+                    "type": "string"
+                },
+                "dmarc_rua": {
+                    "type": "string"
+                },
+                "tls_rpt_rua": {
+                    "type": "string"
+                }
+            }
+        }
+    },
+    "definitions": {
+        "dns": {
+            "type": "object",
+            "properties": {
+                "zone": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "published",
+                        "in_sync",
+                        "dry_run",
+                        "unmanaged",
+                        "not_permitted",
+                        "error"
+                    ]
+                },
+                "detail": {
+                    "type": "string"
+                },
+                "records": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "type": "string"
+                            },
+                            "check": {
+                                "type": "string"
+                            },
+                            "status": {
+                                "type": "string",
+                                "enum": [
+                                    "in_sync",
+                                    "added",
+                                    "replaced",
+                                    "differs",
+                                    "conflict"
+                                ]
+                            },
+                            "detail": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
