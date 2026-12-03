@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# The mail domains, the DNS records each one needs and, when dns_publish is
+# on, what ns8-dnshelper did with them, and the settings of
+# configure-mail-domains. Readers (ns8-checkdmarc and other modules with
+# <module>@any:reader) may run it: only public values (DKIM public keys,
+# host names, policies), never a secret.
+
+import json
+import os
+import sys
+import maildns
+
+os.chdir(os.environ["AGENT_STATE_DIR"])
+json.dump(maildns.list_domains_output(maildns.read_state(), maildns.settings_from_env()), fp=sys.stdout)

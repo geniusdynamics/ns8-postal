@@ -1,0 +1,17 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Mail domains and their DNS records: dmarc-domains-changed event, records
+# through ns8-dnshelper, see bin/sync-mail-domains
+
+[Unit]
+Description=Mail domains and DNS records
+After=mariadb-app.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%E/state
+ExecStart=/usr/local/bin/runagent sync-mail-domains
+SyslogIdentifier=mail-domains

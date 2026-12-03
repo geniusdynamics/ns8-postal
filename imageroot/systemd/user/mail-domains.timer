@@ -1,0 +1,15 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+[Unit]
+Description=Mail domains and DNS records
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=60
+Unit=mail-domains.service
+
+[Install]
+WantedBy=timers.target

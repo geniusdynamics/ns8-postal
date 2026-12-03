@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Read the mail domains again, raise dmarc-domains-changed and write the DNS
+# records through ns8-dnshelper now (dns_publish must be on), or, with
+# dry_run, only report what dnshelper would change.
+
+import json
+import os
+import subprocess
+import sys
+import agent
+import maildns
+
+data = json.load(sys.stdin)
+dry_run = bool(data.get("dry_run"))
+settings = maildns.settings_from_env()
+if not settings["dns_publish"] and not dry_run:
+    agent.set_status("validation-failed")
+    json.dump([{"field": "dry_run", "parameter": "dry_run", "value": False, "error": "dns_publish_disabled"}],
+              fp=sys.stdout)
+    sys.exit(3)
+
+args = [os.path.join(os.environ["AGENT_INSTALL_DIR"], "bin", "sync-mail-domains"), "--force", "--print"]
+if dry_run:
+    args.append("--dry-run")
+env = dict(os.environ, MAILDNS_DNS_PUBLISH="True")
+proc = subprocess.run(args, capture_output=True, text=True, env=env)
+sys.stderr.write(proc.stderr)
+agent.assert_exp(proc.returncode == 0, "the mail domains cannot be read now: is the mail server running?")
+state = json.loads(proc.stdout)
+report = state.get("dns_preview") if dry_run else (state.get("dns") or {}).get("domains")
+json.dump({"dry_run": dry_run, "domains": report or {}}, fp=sys.stdout)

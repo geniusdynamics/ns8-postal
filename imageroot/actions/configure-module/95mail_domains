@@ -1,0 +1,15 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Mail domains and DNS records (bin/sync-mail-domains): enable the timer and
+# read them once now, in the background: the mail server may still be
+# starting. The timer retries every 15 minutes.
+
+exec 1>&2
+systemctl --user enable --now mail-domains.timer || :
+systemctl --user start --no-block mail-domains.service || :
+exit 0

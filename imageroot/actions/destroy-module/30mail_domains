@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Tell ns8-parsedmarc and ns8-checkdmarc that this module serves no domain
+# any more: they remove what they added for it. The DNS records stay: the
+# dnshelper Records page lists those of a removed module.
+
+import os
+import sys
+import agent
+import maildns
+
+try:
+    maildns.publish_event(agent.redis_connect(privileged=True), os.environ["AGENT_ID"], maildns.event_payload(
+        os.environ["MODULE_ID"], [], maildns.settings_from_env()["parsedmarc_module"]))
+except Exception as ex:
+    print(agent.SD_WARNING + f"dmarc-domains-changed not raised: {ex}", file=sys.stderr)

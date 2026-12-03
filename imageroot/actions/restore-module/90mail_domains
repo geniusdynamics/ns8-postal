@@ -1,0 +1,12 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Mail domains and DNS records: the settings came back with the module
+# environment; start the timer and read the domains of the restored
+# database
+
+exec "${AGENT_INSTALL_DIR}/actions/configure-module/95mail_domains"

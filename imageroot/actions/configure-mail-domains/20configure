@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Settings of the mail domains (pypkg/maildns.py): ns8-parsedmarc instance
+# and tenant, DNS records through ns8-dnshelper, values of the DMARC and
+# TLS-RPT records this module creates. A field left out keeps its value.
+# Then read the domains again, in the background.
+
+import json
+import os
+import subprocess
+import sys
+import agent
+import maildns
+
+data = json.load(sys.stdin)
+errors = maildns.validation_errors(data)
+if errors:
+    agent.set_status("validation-failed")
+    json.dump([{"field": f, "parameter": f, "value": v, "error": e} for f, e, v in errors], fp=sys.stdout)
+    sys.exit(3)
+
+settings = maildns.merge_settings(maildns.settings_from_env(), data)
+maildns.store_settings(agent.set_env, settings)
+subprocess.run(["systemctl", "--user", "start", "--no-block", maildns.SYNC_SERVICE], check=False)
+json.dump(settings, fp=sys.stdout)

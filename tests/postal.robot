@@ -296,6 +296,32 @@ Switch the worker back to the pod and rspamd off
     ${status} =    Execute Command    curl -k -s -o /dev/null -w '\%{http_code}' --resolve ${HOST}:443:127.0.0.1 https://${HOST}/rspamd/stat
     Should Not Be Equal    ${status}    200
 
+Check the mail domains and their DNS records
+    Run Postal SQL    INSERT INTO domains (uuid, name, verification_method, verification_token, owner_type, owner_id, dkim_identifier_string, created_at, updated_at) VALUES (UUID(), 'dns.example.net', 'DNS', 'ci-token', 'Organization', 0, 'Ci1234', NOW(), NOW());
+    ${out}    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-mail-domains --data '{"dmarc_policy":"strict"}'
+    ...    return_rc=True
+    Should Not Be Equal As Integers    ${rc}    0
+    Should Contain    ${out}    dmarc_policy_enum
+    ${out}    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-mail-domains --data '{"dmarc_tenant":"Acme","dmarc_rua":"dmarc@reports.example.net"}'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}    0    ${out}
+    ${out}    ${rc} =    Execute Command    runagent -m ${module_id} sync-mail-domains    return_rc=True
+    Should Be Equal As Integers    ${rc}    0    ${out}
+    ${out} =    Execute Command    api-cli run module/${module_id}/list-domains
+    ${result} =    Evaluate    json.loads($out)    modules=json
+    ${domains} =    Evaluate    {d["domain"]: d for d in $result["domains"]}
+    Dictionary Should Contain Key    ${domains}    dns.example.net
+    ${records} =    Evaluate    {r["check"]: r for r in $domains["dns.example.net"]["records"]}
+    Should Be Equal    ${records}[verification][value]    postal-verification ci-token
+    Should Be Equal    ${records}[return_path][type]    CNAME
+    Should Be Equal    ${records}[mx][policy]    manual
+    Should Be Equal    ${records}[dmarc][value]    v=DMARC1; p=none; rua=mailto:dmarc@reports.example.net
+    ${out}    ${rc} =    Execute Command    api-cli run module/${module_id}/publish-dns-records --data '{"dry_run":true}'
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}    0    ${out}
+    Should Contain    ${out}    dnshelper_missing
+    Run Postal SQL    DELETE FROM domains WHERE name = 'dns.example.net';
+
 Check the database dump of the backup
     ${out}    ${rc} =    Execute Command    runagent -m ${module_id} bash -c 'module-dump-state && grep -c "CREATE DATABASE" postal.sql && module-cleanup-state'
     ...    return_rc=True
