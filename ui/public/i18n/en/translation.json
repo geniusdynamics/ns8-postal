@@ -346,6 +346,11 @@
     "invalid_tenant": "Letters, digits, spaces and . _ @ - only, up to 64",
     "invalid_dmarc_policy": "none, quarantine or reject",
     "invalid_report_address": "Not an address: {value}",
-    "dns_publish_disabled": "Turn on the publication of the DNS records first"
+    "dns_publish_disabled": "Turn on the publication of the DNS records first",
+    "parsedmarc_module_pattern": "Not a module instance, like parsedmarc1",
+    "dmarc_policy_enum": "none, quarantine or reject",
+    "dmarc_tenant_maxLength": "Up to 64 characters",
+    "dmarc_rua_maxLength": "Up to 512 characters",
+    "tls_rpt_rua_maxLength": "Up to 512 characters"
   }
 }

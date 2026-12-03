@@ -301,7 +301,7 @@ Check the mail domains and their DNS records
     ${out}    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-mail-domains --data '{"dmarc_policy":"strict"}'
     ...    return_rc=True
     Should Not Be Equal As Integers    ${rc}    0
-    Should Contain    ${out}    invalid_dmarc_policy
+    Should Contain    ${out}    dmarc_policy_enum
     ${out}    ${rc} =    Execute Command    api-cli run module/${module_id}/configure-mail-domains --data '{"dmarc_tenant":"Acme","dmarc_rua":"dmarc@reports.example.net"}'
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}    0    ${out}
