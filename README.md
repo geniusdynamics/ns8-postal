@@ -489,3 +489,14 @@ the Free Software Foundation, either version 3 of the License, or
   Made with ❤️ by the <a href="https://github.com/geniusdynamics">Genius Dynamics</a> team<br>
   Powered by <a href="https://github.com/NethServer/ns8-core">NethServer 8</a>
 </div>
+
+## Metrics
+
+`imageroot/bin/export-metrics` exports Prometheus metrics through the NS8 node
+exporter (run every 5 minutes, no HTTP port is opened): `postal_module_info`,
+`postal_module_configured`, `postal_containers_running` and
+`postal_containers_total`.
+
+Metrics are on by default. Disable them per instance with
+`redis-exec HSET module/<module_id>/metrics enabled 0`, re-enable with
+`enabled 1`; `METRICS_ENABLED=0` in the module environment also disables them.
