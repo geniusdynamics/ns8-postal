@@ -56,7 +56,7 @@ buildah config --entrypoint=/ \
 	--label="org.nethserver.tcp-ports-demand=3" \
 	--label="org.nethserver.rootfull=0" \
 	--label="org.nethserver.min-core=3.0.0" \
-	--label="org.nethserver.images=ghcr.io/postalserver/postal:3.3.7 docker.io/mariadb:13.0.2 docker.io/clamav/clamav:1.5.4 ${repobase}/postal-rspamd:${IMAGETAG:-latest}" \
+	--label="org.nethserver.images=ghcr.io/postalserver/postal:3.5.0 docker.io/mariadb:13.1.2 docker.io/clamav/clamav:1.5.5 ${repobase}/postal-rspamd:${IMAGETAG:-latest}" \
 	"${container}"
 # Commit the image
 buildah commit "${container}" "${repobase}/${reponame}"
